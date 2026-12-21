@@ -4,11 +4,15 @@
 # container, and has a clean container of each release below add it and install every package
 # from it (scripts/check-repo.sh). Needs Docker and gh.
 #   scripts/test-repo.sh [IMAGE...]     default: the images below
+# ARCH=arm64 tests as an arm64 machine, under QEMU emulation on another CPU.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGES=(ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12 debian:13)
 [ $# -eq 0 ] || IMAGES=("$@")
+ARCH=${ARCH:-$(dpkg --print-architecture)}
+# Always named: an image pulled for one CPU must not stand in for the other.
+PLATFORM=linux/$ARCH
 OUT=$ROOT/target/test-repo
 URL=http://repo:8080
 
@@ -24,8 +28,9 @@ echo "Building the repository, log: $OUT/build.log"
     exit 1
 }
 grep '^  ' "$OUT/build.log"
-# The containers are amd64, so the packages for amd64.
-mapfile -t packages < <(awk '/^Package:/ {print $2}' "$OUT/site/dists/stable/main/binary-amd64/Packages" | sort -u)
+packages_file=$OUT/site/dists/stable/main/binary-$ARCH/Packages
+[ -f "$packages_file" ] || { echo "The repository has no $ARCH packages." >&2; exit 1; }
+mapfile -t packages < <(awk '/^Package:/ {print $2}' "$packages_file" | sort -u)
 
 net=osoncode-apt-test-$$
 docker network create "$net" >/dev/null
@@ -42,7 +47,7 @@ failed=()
 for image in "${IMAGES[@]}"; do
     log="$OUT/${image//[:\/]/-}.log"
     echo
-    if docker run --rm --network "$net" \
+    if docker run --rm --platform "$PLATFORM" --network "$net" \
         -v "$OUT/site/osoncode.sources:/etc/apt/sources.list.d/osoncode.sources:ro" \
         -v "$ROOT/scripts/check-repo.sh:/check-repo.sh:ro" \
         "$image" sh /check-repo.sh "$URL" "${packages[@]}" >"$log" 2>&1; then
@@ -55,4 +60,4 @@ for image in "${IMAGES[@]}"; do
 done
 echo
 [ ${#failed[@]} -eq 0 ] || { echo "Failed on: ${failed[*]}" >&2; exit 1; }
-echo "The repository works on: ${IMAGES[*]}"
+echo "The repository works on $ARCH: ${IMAGES[*]}"
