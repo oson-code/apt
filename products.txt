@@ -1,0 +1,5 @@
+# The GitHub repositories whose releases go into the OSONCODE APT repository, one owner/name per
+# line: every .deb attached to their latest published releases (drafts and pre-releases are left
+# out). A release must also attach a SHA256SUMS that lists its .deb files.
+oson-code/clipy
+oson-code/purge-linux

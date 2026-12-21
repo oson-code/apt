@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!-- scripts/build-repo.sh fills in the address, the key fingerprint and the package rows:
+     the words between @ signs, and the line that holds only the package placeholder. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OSONCODE APT repository</title>
+  <meta name="description" content="Install and update OSONCODE apps on Ubuntu and Debian with apt.">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --fg: #1d1d1f; --muted: #5f6368; --bg: #ffffff; --panel: #f4f5f7; --line: #dfe1e5; --accent: #1a6fd1;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --fg: #e8eaed; --muted: #a8adb4; --bg: #15171a; --panel: #1f2226; --line: #33373c; --accent: #6aa9f5; }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--fg);
+      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+    }
+    main { max-width: 52rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+    h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .5rem; }
+    h2 { font-size: 1.2rem; margin: 2.5rem 0 .75rem; }
+    p { margin: .5rem 0; }
+    .lead { color: var(--muted); font-size: 1.05rem; }
+    a { color: var(--accent); }
+    pre, code { font-family: ui-monospace, "SFMono-Regular", "Ubuntu Mono", Menlo, monospace; font-size: .9rem; }
+    code { background: var(--panel); padding: .1rem .3rem; border-radius: 4px; }
+    pre {
+      position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+      padding: 1rem 1.1rem; overflow-x: auto; margin: .75rem 0;
+    }
+    pre .c { color: var(--muted); }
+    button.copy {
+      position: absolute; top: .5rem; right: .5rem; font: inherit; font-size: .8rem; cursor: pointer;
+      color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .2rem .6rem;
+    }
+    table { width: 100%; border-collapse: collapse; margin: .75rem 0; }
+    th, td { text-align: left; padding: .55rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: .85rem; color: var(--muted); font-weight: 600; }
+    td:nth-child(2), td:nth-child(3) { white-space: nowrap; }
+    .note { color: var(--muted); font-size: .92rem; }
+    .fpr { word-break: break-all; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>OSONCODE APT repository</h1>
+  <p class="lead">Install OSONCODE apps on Ubuntu 22.04 or newer, Linux Mint 21 or newer, and Debian 12 or newer,
+    and get their updates with the rest of the system.</p>
+
+  <h2>Set up</h2>
+  <p>Add the repository once. The file holds its address and its signing key:</p>
+<pre><button class="copy" type="button">Copy</button>sudo wget -qO /etc/apt/sources.list.d/osoncode.sources @URL@/osoncode.sources
+sudo apt update</pre>
+  <p>Then install any package below, for example:</p>
+<pre><button class="copy" type="button">Copy</button>sudo apt install clipy</pre>
+
+  <h2>Packages</h2>
+  <table>
+    <thead><tr><th>Package</th><th>Version</th><th>For</th><th>Description</th></tr></thead>
+    <tbody>
+@PACKAGES@
+    </tbody>
+  </table>
+  <p class="note"><code>amd64</code> is for 64-bit Intel and AMD PCs, <code>arm64</code> for 64-bit ARM.
+    The last few versions stay available: <code>apt list -a PACKAGE</code> lists them, and
+    <code>sudo apt install PACKAGE=VERSION</code> installs one.</p>
+
+  <h2>Update and remove</h2>
+  <p><code>sudo apt upgrade</code> updates the packages with the rest of the system, and
+    <code>sudo apt remove PACKAGE</code> removes one. To stop using the repository:</p>
+<pre><button class="copy" type="button">Copy</button>sudo rm /etc/apt/sources.list.d/osoncode.sources
+sudo apt update</pre>
+
+  <h2>Signing key</h2>
+  <p>apt checks every download against the repository's signing key, which is in
+    <code>osoncode.sources</code>. Its fingerprint is <code class="fpr">@FINGERPRINT@</code>.
+    The key alone is <a href="osoncode.gpg">osoncode.gpg</a>.</p>
+</main>
+<script>
+  for (const button of document.querySelectorAll("button.copy")) {
+    button.addEventListener("click", async () => {
+      const text = button.parentElement.textContent.replace(button.textContent, "").trim();
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Select and copy";
+      }
+      setTimeout(() => { button.textContent = "Copy"; }, 1500);
+    });
+  }
+</script>
+</body>
+</html>

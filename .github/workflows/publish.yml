@@ -1,0 +1,63 @@
+# Builds the OSONCODE APT repository from the products' GitHub releases (products.txt) and
+# publishes it on GitHub Pages, at https://oson-code.github.io/apt. It runs every hour, on each
+# push to main, by hand (Actions → Publish → Run workflow), and when a product's release workflow
+# sends a repository_dispatch event of type "release" (see README.md). An hourly run that finds
+# the packages already published stops before deploying.
+# Set up once, in this repository's settings:
+#   Secrets and variables → Actions: APT_SIGNING_KEY, the armored private key that signs the
+#     repository, without a passphrase (gpg --armor --export-secret-keys FINGERPRINT)
+#   Pages → Source: GitHub Actions
+name: Publish
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+  repository_dispatch:
+    types: [release]
+
+# One deploy at a time. A newer run waits rather than cancel one that is deploying.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          [ -n "$APT_SIGNING_KEY" ] ||
+            { echo "::error::Add the APT_SIGNING_KEY secret, as the top of publish.yml says."; exit 1; }
+          sudo apt-get install -y --no-install-recommends dpkg-dev
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+          scripts/build-repo.sh site "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+      - name: Compare with the published repository
+        id: published
+        if: github.event_name == 'schedule'
+        run: |
+          url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/packages.txt"
+          if curl -fsSL "$url" | cmp -s - site/packages.txt; then
+            echo "The published repository already has these packages."
+            echo "same=true" >>"$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.published.outputs.same != 'true'
+        with:
+          path: site
+      - id: deploy
+        if: steps.published.outputs.same != 'true'
+        uses: actions/deploy-pages@v4
